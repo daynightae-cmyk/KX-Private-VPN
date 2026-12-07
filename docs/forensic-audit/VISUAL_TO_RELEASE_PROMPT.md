@@ -54,52 +54,77 @@ gate is impossible (needs the owner or external infra), record it in
 `docs/STATUS_BLOCKERS.md` with exact evidence, commit, and continue with the
 next phase where independent.
 
-### PHASE 0 — Land PR #57 (gate: green CI, then merge)
-1. If the working tree is clean and `main`/`origin/main` are in sync: verify the
-   `FirstRunWizardTest.kt` fix is present on `feat/identity-refresh-20261123`
-   (both `performScrollTo()` calls) and `docs/evidence/android-first-run-20261124/`
-   is committed. If not present, create a commit `test(wizard): scroll-into-view
-   for off-screen login rows on short CI viewports` on that branch containing
-   exactly those two files. Push.
-2. Watch CI on the branch (run the checks with `gh pr checks 57 --watch`
-   equivalent; the device jobs take ~15–30 min). REQUIRED before merge:
-   `build`, `release-compile`, `device (26)`, `device (35)`,
-   `SonarCloud Code Analysis` all green. If a NEW test fails: root-cause from
-   the run log (same short-viewport/off-screen pattern is the prime suspect —
-   check for other `performClick()` on nodes that sit below the fold on
-   720x1280 and apply the same `performScrollTo()` fix; do not weaken
-   assertions, do not delete tests).
-3. When green: merge PR #57 to `main` (squash or merge commit, repo convention),
-   verify `origin/main` advanced, delete the remote + local branch, and record a
-   ledger row with: current main SHA, PR, CI run id, merge SHA.
-4. Update the `Main SHA:` header in `docs/STATUS_BLOCKERS.md` and the
-   IDENTITY_REFRESH row in `docs/PROGRESS_LEDGER.md` (Integration: Merged).
+### PHASE 0 — Land PR #57 — ✅ DONE (executed 2026-12-07)
+Executed facts (do NOT redo): the `FirstRunWizardTest.kt` fix
+(`hideKeyboard()` + `performScrollTo()`, plus the evidence commit
+`docs/evidence/android-first-run-20261124/`) landed as `ab2b6b5` + `85daf60`
+on `feat/identity-refresh-20261123`; phone-verified `OK (6 tests)` on a
+physical itel A02 API 35 (the previous 1/6 failure reproduced there);
+CI run `47896662879` **ALL GREEN** (build 6m09s, release-compile 3m48s,
+device 26 15m38s, device 35 23m33s, SonarCloud pass — CircleCI "fail" is
+the configured external-noise, ignored per repo policy); **MERGED as
+`d2f1882`**, branch deleted local + remote, ledger row updated
+(`e2355b2`). Continue from PHASE 1.
 
-### PHASE 1 — Visual finish pass (the remaining real visual debt)
-Goal: close the documented gaps so every screen meets the owner references
+### PHASE 1 — Visual finish pass (measured from real side-by-sides, 2026-12-07)
+Goal: close the OPTICS debt so every screen meets the owner references
 (`public/assets/aistudio/00..10` — highest authority; latest owner screenshots
-if supplied override them). Known debt, in priority order:
+if supplied override them). The 2026-12-07 deep audit already opened the real
+side-by-sides (ref 02 Home vs `animated-glass-20261122/device/final-01-home`,
+ref 18 Tools vs `device-20261122/compare/ref18-vs-runtime-tools`, ref 03 Repair
+vs `final-03-repair`). Findings are MEASURED, not "make it richer":
 
-P1-a. **Home (ref 02 / ref 14):** raise atmosphere bloom and glass volumetric
-      depth to reference level: stronger layered background planes, richer
-      ribbon glow, deeper glass bevels on the hero orb and cards, stronger card
-      rim/edge lighting. Implement in the existing design system
-      (`designsystem/KxReferenceUi.kt`, `KxMotion.kt`, `KxLaunch.kt`, Home
-      panel) — tune tokens/values, do not rebuild the screen. Keep the shared
-      frame-paced ambient clock (never re-introduce per-vsync infinite
-      transitions — that caused the API26 looper starvation, see
-      `docs/evidence/animated-glass-20261122/README.md`).
-P1-b. **Tools catalog (ref 18):** increase tool card height/padding to
-      reference proportions, strengthen luminous card edges and icon lighting
-      without reducing legibility in day mode.
-P1-c. **Repair Lab (ref 03):** strengthen neon card rims and the glow platform
-      (`KxGlowPlatform`) intensity to match the reference (platform already
-      exists — intensity/geometry tuning only).
+P1-a. **Home (ref 02 / ref 14):**
+  1. **Hero orb scale + glow.** The reference hero orb fills ~65% of screen
+     width and is the dominant element; the runtime orb reads smaller and dimmer
+     in the hero zone. Raise the Home hero orb size and its `KxOrbAura`/
+     `KxOrbitalHalo` intensity so the orb + rim are the clear focal point (tune
+     the Home panel's hero box + `KxOrbAura(strength)` / `KxOrbitalHalo`
+     alphas — do NOT change the splash/identity orb, which is a different size
+     contract). Keep the power/status glyph and the honest `غير متصل` pill.
+  2. **Metric-card rim lighting.** The reference Ping/Download/Upload/IP-Masking
+     cards have a bright 3-pass neon rim (cyan→violet→pink) + a soft outer
+     bloom. The runtime cards use a single 1.dp rim at low alpha. Strengthen
+     `KxGlassPanel`'s night rim (raise the 3 rim alphas and add the same
+     2-pass outer bloom the `KxGlowPlatform`/`neonSweep` already do) so the
+     glass cards read luminous, while the day-mode rim stays high-contrast
+     (white .98 top) — verify day legibility, not just night.
+  3. **Hero-zone atmosphere bloom.** The reference has a wider violet bloom
+     behind the orb and a brighter hero ribbon. Nudge the STANDARD
+     `KxReferenceAtmosphere` corner-bloom alpha and the hero-ribbon core width
+     up slightly (see the exact alpha/width values already in
+     `KxReferenceUi.kt:160-340`) — keep the frame-paced ambient clock, never
+     re-introduce per-vsync infinite transitions (that caused the API26 looper
+     starvation, `docs/evidence/animated-glass-20261122/README.md`).
+
+P1-b. **Tools catalog (ref 18):**
+  1. **Card neon rims.** The reference 9 tool cards each carry a distinct bright
+     neon rim (cyan / violet / pink per card) that is clearly brighter than the
+     runtime's. In `ToolCard` (`ToolsCatalogScreen.kt:413`) raise the rim
+     alpha/width and, where the entry already has an accent colour, drive the
+     rim from that accent so each card glows its own hue (the reference does
+     exactly this). Do not add per-card blur.
+  2. **Card height / padding.** The reference cards are a bit taller with more
+     vertical padding (title + 2-line body sit with breathing room). Bump the
+     ToolCard inner padding and the icon-tile size to match, keeping the
+     two-column grid and the `fontScale >= 1.3f` single-column fallback intact.
+  3. **Icon-tile glow.** `KxGlassIconTile` icons read dimmer than the reference
+     luminous glyphs — raise the icon tile's inner glow / rim slightly.
+
+P1-c. **Repair Lab (ref 03):**
+  1. **Glow platform intensity.** `KxGlowPlatform` (`KxReferenceUi.kt:608`) is
+     present but reads softer than the reference's hot portal floor. Raise the
+     hot-core alpha and the outer bloom radius a step; keep it a Canvas draw
+     (no RenderEffect).
+  2. **Service-card neon rims.** Same rim treatment as P1-b/1 for the ten
+     repair service cards in `RepairLabScreen.kt`.
+
 P1-d. Sweep the remaining screens (01 welcome, 03 servers, 04 session, 05
       security, 06 split, 07 advanced, 08 stats, 09 import, 10 settings,
-      repair services) ONLY for the same glass-depth/rim/bloom token gaps; fix
-      what the side-by-side comparison actually shows. No redesign, no layout
-      changes — composition/layout already has parity; finish the OPTICS.
+      repair services) ONLY for the SAME token gaps that P1-a/b/c prove (rim
+      alpha, bloom, platform). Fix what a side-by-side actually shows; if a
+      screen already matches, leave it. No redesign, no layout/composition
+      changes — composition/layout already has parity; finish the OPTICS only.
 
 Hard constraints for Phase 1:
 - Reduced motion, battery saver and accessibility remain fully supported;
