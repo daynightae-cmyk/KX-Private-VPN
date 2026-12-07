@@ -9,8 +9,13 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.AnnotatedString
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.view.inputmethod.InputMethodManager
 import androidx.test.platform.app.InstrumentationRegistry
 import com.knoux.kxprivatevpn.launch.KxFirstRunWizard
 import org.junit.Assert.assertEquals
@@ -32,6 +37,28 @@ class FirstRunWizardTest {
         onOpenPro: () -> Unit = {},
     ) = compose.setContent {
         KxFirstRunWizard(night = night, onGuest = onGuest, onImport = onImport, onOpenPro = onOpenPro)
+    }
+
+    /**
+     * Hides the platform IME through the host activity window token after a
+     * `performTextInput` has opened it. On a real phone (and the CI emulators)
+     * the soft input then covers the bottom of the scrollable login column,
+     * so a raw `performClick()` on the sign-in / create-account / guest rows
+     * would be injected outside the visible node. Same pattern as
+     * `HeavyweightScreenTest.hideKeyboard()` and `MediaSlimScreenTest`.
+     * Never send a back key here: on a headless CI emulator `isAcceptingText`
+     * can be true while no IME owns the back press, which would finish the
+     * host activity.
+     */
+    private fun hideKeyboard() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val activity = generateSequence<Context>(context) { (it as? ContextWrapper)?.baseContext }
+            .filterIsInstance<Activity>().firstOrNull() ?: return
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            imm.hideSoftInputFromWindow(activity.window?.decorView?.windowToken, 0)
+        }
+        compose.waitForIdle()
     }
 
     @Test fun educationStepsThenAccessThenHonestLogin() {
@@ -65,7 +92,7 @@ class FirstRunWizardTest {
         compose.onNodeWithTag("wizard-signin").assertIsDisplayed()
 
         // Empty submit reports the empty state, never a fake success.
-        compose.onNodeWithTag("wizard-signin").performClick()
+        compose.onNodeWithTag("wizard-signin").performScrollTo().performClick()
         compose.onNodeWithTag("wizard-login-status")
             .assertTextEquals(context.getString(R.string.onboard_login_empty))
 
@@ -73,7 +100,8 @@ class FirstRunWizardTest {
         // this build) and clears both fields before any callback, like ProScreen.
         compose.onNodeWithTag("wizard-email").performTextInput("user@example.com")
         compose.onNodeWithTag("wizard-password").performTextInput("s3cret-value")
-        compose.onNodeWithTag("wizard-signin").performClick()
+        hideKeyboard()
+        compose.onNodeWithTag("wizard-signin").performScrollTo().performClick()
         compose.onNodeWithTag("wizard-login-status")
             .assertTextEquals(context.getString(R.string.onboard_login_unavailable))
         // Cleared before any callback: the editable value is empty again (the placeholder
@@ -87,7 +115,8 @@ class FirstRunWizardTest {
         // The login-step guest button shares the onGuest callback with the access-step
         // guest button (covered by guestOptionUsesRealCallback). Just verify it is
         // present and clickable — honest builds never simulate a real sign-in here.
-        compose.onNodeWithTag("wizard-login-guest").performClick()
+        // Scroll first: on short viewports the guest row sits below the fold.
+        compose.onNodeWithTag("wizard-login-guest").performScrollTo().performClick()
     }
 
     @Test fun skipJumpsToAccessAndBackWalksTheSteps() {
@@ -122,7 +151,9 @@ class FirstRunWizardTest {
         compose.onNodeWithTag("wizard-next").performClick()
         compose.onNodeWithTag("wizard-next").performClick()            // -> access
         compose.onNodeWithTag("wizard-signin-option").performClick()  // -> login
-        compose.onNodeWithTag("wizard-create-account").performClick()
+        // The sign-in step is taller than the short 720x1280 CI emulator viewport, so
+        // the create-account row (bottom of the scrollable column) may be off-screen.
+        compose.onNodeWithTag("wizard-create-account").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, pro) }
     }
 
