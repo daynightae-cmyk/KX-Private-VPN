@@ -1,8 +1,8 @@
 # KX Private VPN — CURRENT BLOCKERS & COORDINATION LOG
 
-**Last updated:** 2026-11-23 UAE (finish-directive session)
-**Main SHA:** `8128048` (post-merge evidence/docs commits `e8dad11 → 54f1e14 → 29a7643 → c3e11d0 → 8128048`; CI runs `45058890234` and `45062524103` fully green)
-**Working branch:** `qa/lan-e2e-verified-20261123` — real LAN E2E evidence + first production signing identity + signing-material gitignore hardening.
+**Last updated:** 2026-12-07 UAE (deep-audit session — see `docs/forensic-audit/DEEP_AUDIT_20261207.md`)
+**Main SHA:** `1dba98f` (docs(audit): 2026-12-07 deep audit + continuation prompt on `9dc15f9`; PR #56 merge `9dc15f9` = LAN E2E + production signing identity)
+**Working branch:** `feat/identity-refresh-20261123` (PR #57, head `ab2b6b5`) — identity refresh slice + the FirstRunWizard CI failure fix (phone-verified 6/6 on itel A02 API 35); CI run `47894737869` in progress.
 **CI looper-starvation wedge — RESOLVED:** run `45042088536` artifacts proved the per-vsync ambient stream saturated the main looper (API35: 115s idle-wait starvation; API26: exit-124 wedge at 346/350, zero assertion failures). Fixed by the frame-paced clock (`8cf1374`: one frame request per update + real delay, ~30fps cap, adaptive backoff, unchanged periods/waveforms), halo on the shared draw-phase clock, nearest-chevron shade picker + screenshot watchdog (`2f83d5f`). Device 26 now completes the full suite in 12m24s (previously never finished inside the 30m budget).
 **Physical phone:** re-attached 2026-11-22 ~22:45. Merged build `54f1e14` installed and verified: `VpnSessionServiceTest` **`OK (6 tests)` in 48.2s** on real One UI (`docs/evidence/animated-glass-20261122/device/local-vpn-service-6tests-54f1e14.txt`); tree-verified Home/Tools/Repair captures committed (`final-0*-54f1e14.png`). `svc power stayon` restored to `false`.
 **Branch policy:** exactly one integration branch (`main`); feature branches are merged and deleted after verification.
@@ -12,7 +12,7 @@ response. Nothing in this file is an estimate or an intention.
 
 ---
 
-## 🔴 P0 — RED CI GATE (API 26 instrumentation) — FIXED IN THIS BRANCH, AWAITING CI
+## 🔴 P0 — RED CI GATE (API 26 instrumentation) — CLOSED (merged as PR #50)
 
 | Item | Fact |
 |------|------|
@@ -21,7 +21,8 @@ response. Nothing in this file is an estimate or an intention.
 | Observed failure | `java.lang.AssertionError: expected:<1> but was:<0>` → the `onBack` callback never ran |
 | Root cause | The reference header (and with it the `tools-back` circle) scrolls with the page. After the grid was scrolled, the tap was injected outside the window and never reached the button. The app was never broken; the test was not scroll-aware. |
 | Fix | `compose.onNodeWithTag("tools-back").performScrollTo().performClick()` — same pattern already used for the filter chips and tool cards in the same test. |
-| Verification | Local `:app:assembleDebug :app:testDebugUnitTest` → BUILD SUCCESSFUL (9m42s). The instrumented re-run is owned by CI (API 26 emulator). |
+| Verification | Merged in PR #50 → `377ffb3`; CI run `44257528678` green on all four jobs including `device (26)`. **CLOSED.** |
+| Recurrence pattern | The same short-viewport/off-screen + IME-coverage class of failure re-appeared in `FirstRunWizardTest` on PR #57 (CI `45351191837`); fixed in `ab2b6b5` with `hideKeyboard()` + `performScrollTo()` — CI `47894737869` pending. |
 
 ---
 
@@ -134,7 +135,7 @@ PR reconciliation corrections:
 | **Release signing** | 🟡 First production identity **created 2026-11-23** per finish directive §10 after confirming no pre-existing keystore anywhere (repo, AppData, user profile, workspace — only the standard `debug.keystore` exists). RSA-4096, SHA384withRSA, valid to 2056, stored ACL-protected outside the repo with a recovery README; `android/key.properties` wired locally and git-ignored. Signed release build verification in progress on branch `qa/lan-e2e-verified-20261123`. | Publishing/store submission still requires **separate explicit owner permission**. Never publish a debug-signed fallback. |
 | **Physical-device tunnel run** | ✅ Done — same run as the LAN E2E above, on the owner's real SM-A025F over the same Wi-Fi LAN. | Closed. |
 | **Firebase Test Lab** | Optional. The hosted API 26/35 emulator matrix is green, so Test Lab is now a robustness option, not a requirement. | A Firebase project with billing if the owner wants physical-device coverage in CI. |
-| **Owner visual review (Ref 14 / 18 / 03)** | ⏳ Awaiting Agent_A. The current screens are native and functional; the gap is atmosphere/glow/glass fidelity. | Agent_A coordination window over `CrystalIdentity.kt`, `KxOrb.kt`, `KxReferenceUi.kt`, `RepairLabScreen.kt`. |
+| **Owner visual review (Ref 14 / 18 / 03)** | ⏳ Still open — the remaining visual debt per `DEEP_AUDIT_20261207.md` §3: Home (ref 02/14) atmosphere bloom + glass depth, Tools (ref 18) card height + luminous edges, Repair (ref 03) rim/platform intensity. The Repair Lab glow platform itself exists (`KxGlowPlatform`, `RepairLabScreen.kt:238`). The 2026-11-22 captures prove layout/order parity, not atmosphere parity. | Continuation prompt `docs/forensic-audit/VISUAL_TO_RELEASE_PROMPT.md` PHASE 1 (no owner questions needed; final verdict on the new captures is the only owner input). |
 
 ---
 
@@ -155,6 +156,16 @@ No third-party crypto library is used and none is needed: the platform Keystore 
 ---
 
 ## 📋 NEXT SEQUENCE
+
+**2026-12-07 (current):** the full path is in `docs/forensic-audit/VISUAL_TO_RELEASE_PROMPT.md`
+(4 phases, no questions). Immediate order:
+0. Merge PR #57 once CI run `47894737869` is green (fix verified on phone: 6/6), delete branch.
+1. Visual finish pass (Home/Tools/Repair optics, PHASE 1 of the prompt) → PR → green CI → merge.
+2. v1.0.0: versionCode 2, signed release build + verify, physical smoke test, tag + GitHub Release.
+3. Docs closure (gate matrix / blockers / ledger with final SHAs).
+Play Console publishing and the final owner visual verdict remain owner-gated; nothing else is.
+
+**Historical (all closed):**
 
 1. ~~Merge PR #54 into `main` once its CI is green.~~ ✅ Done — merged as `d228d77`, branch deleted.
 2. ~~Visual fidelity pass for Ref 14 / 18 / 03 with screenshot evidence from the physical phone.~~ ✅ Done — Home (14), Tools (18) and Repair (03) captured on `R9ZR20HWHQY` with side-by-side comparison and honest deviation list.
@@ -191,6 +202,7 @@ No third-party crypto library is used and none is needed: the platform Keystore 
 | 2026-11-22 18:45 | Motion | PR #55 merged into `main`; branch deleted local + remote; residue cleanup: `COMMIT_MSG.txt` removed (text verified preserved in merged `6640da4`), 13 ignored `ci-*/app` artifact trees removed (0 tracked files), ~429 MB stale CI scratch dirs removed after evidence committed | ✅ Merge commit `e8dad11`; working tree clean; single `main` |
 | 2026-11-23 22:46 | Finish | Real LAN E2E on the owner's phone: SAF/QR import of the existing paired client conf, real Android VPN consent, tunnel UP 22:46:52 (handshake response +44 ms), server handshake/RX-TX captured elevated and redacted at 4 checkpoints, tunnel-only TCP probes rc=0, disconnect (tun0 destroyed) + reconnect (new handshake, new endpoint port) | ✅ **LAN E2E VERIFIED** — `docs/evidence/lan-e2e-20261123/` (secret-scan clean); pushed conf/QR copies deleted from phone; `svc power stayon false` restored; server services untouched |
 | 2026-11-23 22:55 | Finish | First production signing identity generated per directive §10 after confirming no pre-existing keystore (repo/AppData/user/workspace scan: only `debug.keystore`). RSA-4096 SHA384withRSA, valid to 2056, ACL-protected dir + recovery README outside repo; `android/key.properties` local-only; `.gitignore` hardened (`key.properties`, `*.jks`, `*.keystore`) | 🟡 Signed `assembleRelease`/`bundleRelease` running; cert SHA256 `2D:AF:CE:3D:…:29:92` recorded in evidence. Publishing still owner-gated |
+| 2026-12-07 | Deep audit | Full-repository audit executed (`docs/forensic-audit/DEEP_AUDIT_20261207.md`): all 22 screens merged, LAN E2E + signing done, CI matrix green; only in-flight item = PR #57 (identity refresh). PR #57 CI `45351191837` root-caused: `FirstRunWizardTest` bottom login rows off-screen on the short 720x1280 CI viewport + IME-covered after `performTextInput` on real phones (reproduced 1/6 failing on a physical itel A02 API 35). Fix `ab2b6b5`: `hideKeyboard()` via host window token + `performScrollTo().performClick()`; phone re-run OK (6 tests). Disk: 539 MB build residue freed (`android/app/build`, `android/.gradle`, `android/.kotlin`). `qa/lan-e2e-verified-20261123` confirmed content-identical to main (empty diff vs `9dc15f9`) | 🟢 Audit + continuation prompt committed to main as `1dba98f`; PR #57 fix pushed, CI `47894737869` in progress |
 
 ---
 
